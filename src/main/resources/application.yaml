@@ -1,3 +1,43 @@
 spring:
   application:
     name: subscription-service
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/subscription_db # Отдельная база для сервиса подписок
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:postgres}
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+    # Настройки ОТПРАВИТЕЛЯ (OutboxRelay будет публиковать сюда события об истечении подписки)
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+
+server:
+  port: 8082 # (8080 - FlowManager, 8081 - FileConverter, 8082 - SubscriptionService, 8090 - Gateway, 8761 - Eureka)
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URI:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+
+# Имя топика Kafka, куда будем отправлять события об истечении подписки
+app:
+  kafka:
+    topics:
+      subscription-expired: subscription-expired
