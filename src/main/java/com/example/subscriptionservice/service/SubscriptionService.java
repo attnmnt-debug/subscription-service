@@ -1,12 +1,11 @@
 package com.example.subscriptionservice.service;
 
-
 import com.example.subscriptionservice.dto.SubscriptionExpiredEvent;
 import com.example.subscriptionservice.dto.SubscriptionResponse;
 import com.example.subscriptionservice.dto.UpdateSubscriptionRequest;
 import com.example.subscriptionservice.entity.OutboxEvent;
 import com.example.subscriptionservice.entity.Subscription;
-import com.example.subscriptionservice.entity.SubscriptionType;
+import com.example.subscriptionservice.enums.SubscriptionType;
 import com.example.subscriptionservice.repository.OutboxEventRepository;
 import com.example.subscriptionservice.repository.SubscriptionRepository;
 import lombok.RequiredArgsConstructor;
@@ -42,45 +41,62 @@ public class SubscriptionService {
     @Transactional
     public SubscriptionResponse updateSubscription(String login, UpdateSubscriptionRequest request) {
         Instant now = Instant.now();
+
+        if (request.type() == SubscriptionType.PAID) {
+            if (request.expiresAt() == null || !request.expiresAt().isAfter(now)) {
+                throw new IllegalArgumentException("Для PAID-подписки дата окончания обязательна и должна быть в будущем");
+            }
+        } else if (request.type() == SubscriptionType.FREE) {
+            if (request.expiresAt() != null) {
+                throw new IllegalArgumentException("Для FREE-подписки дата окончания должна быть null");
+            }
+        }
+
         Subscription subscription = subscriptionRepository.findById(login)
                 .orElseGet(() -> Subscription.builder().userLogin(login).build());
 
         subscription.setSubscriptionType(request.type());
-        subscription.setExpiresAt(request.type() == SubscriptionType.FREE ? null : request.expiresAt());
+        subscription.setExpiresAt(request.expiresAt());
         subscription.setUpdatedAt(now);
-
         subscriptionRepository.save(subscription);
+
+        // Отправляем событие в Outbox в той же транзакции, чтобы FlowManager инвалидировал кеш Redis!
+        saveOutboxEvent(login, now);
+
         log.info("Обновлена подписка для {}: тип={}, expiresAt={}", login, request.type(), subscription.getExpiresAt());
         return SubscriptionResponse.from(subscription);
     }
 
     @Transactional
-    public void processExpiredSubscription() {
+    public void processExpiredSubscriptions() {
         Instant now = Instant.now();
         List<Subscription> expired = subscriptionRepository.findAllBySubscriptionTypeAndExpiresAtBefore(SubscriptionType.PAID, now);
 
-        if(expired.isEmpty()) {
+        if (expired.isEmpty()) {
             return;
         }
 
-        for(Subscription sub : expired) {
+        for (Subscription sub : expired) {
             sub.setSubscriptionType(SubscriptionType.FREE);
             sub.setExpiresAt(null);
             sub.setUpdatedAt(now);
-
-            SubscriptionExpiredEvent event = new SubscriptionExpiredEvent(sub.getUserLogin());
-            OutboxEvent outbox = OutboxEvent.builder()
-                    .id(UUID.randomUUID())
-                    .topic(subscriptionExpiredTopic)
-                    .messageKey(sub.getUserLogin())
-                    .payload(objectMapper.writeValueAsString(event))
-                    .createdAt(now)
-                    .build();
-            outboxEventRepository.save(outbox);
-
-            log.info("Подписка пользователя {} истеклав -> переведена в FREE, событие добавлено в Outbox", sub.getUserLogin());
+            saveOutboxEvent(sub.getUserLogin(), now);
+            log.info("Подписка пользователя {} истекла -> переведена в FREE, событие добавлено в Outbox", sub.getUserLogin());
         }
 
         subscriptionRepository.saveAll(expired);
     }
+
+    private void saveOutboxEvent(String login, Instant now) {
+        SubscriptionExpiredEvent event = new SubscriptionExpiredEvent(login);
+        OutboxEvent outbox = OutboxEvent.builder()
+                .id(UUID.randomUUID())
+                .topic(subscriptionExpiredTopic)
+                .messageKey(login)
+                .payload(objectMapper.writeValueAsString(event))
+                .createdAt(now)
+                .build();
+        outboxEventRepository.save(outbox);
+    }
 }
+

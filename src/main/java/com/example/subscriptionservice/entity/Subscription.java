@@ -1,6 +1,7 @@
 package com.example.subscriptionservice.entity;
 
 
+import com.example.subscriptionservice.enums.SubscriptionType;
 import jakarta.persistence.*;
 import lombok.*;
 

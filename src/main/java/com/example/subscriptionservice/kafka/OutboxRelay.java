@@ -31,7 +31,7 @@ public class OutboxRelay {
         List<UUID> publishedIds = new ArrayList<>();
         for(OutboxEvent event : events){
             try {
-                kafkaTemplate.send(event.getTopic(), event.getPayload(), event.getPayload()).get();
+                kafkaTemplate.send(event.getTopic(), event.getMessageKey(), event.getPayload()).get();
                 publishedIds.add(event.getId());
                 log.info("Событие Outbox {} отправлено в топик {}", event.getId(), event.getTopic());
             } catch (Exception e) {

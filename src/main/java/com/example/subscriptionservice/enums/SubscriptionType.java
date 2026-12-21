@@ -1,4 +1,4 @@
-package com.example.subscriptionservice.entity;
+package com.example.subscriptionservice.enums;
 
 public enum SubscriptionType {
 

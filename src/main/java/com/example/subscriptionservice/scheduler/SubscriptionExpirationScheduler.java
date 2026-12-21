@@ -23,6 +23,6 @@ public class SubscriptionExpirationScheduler {
     )
     public void checkExpiredSubscription() {
         log.debug("ShedLock: проверка просроченных платных подписок...");
-        subscriptionService.processExpiredSubscription();
+        subscriptionService.processExpiredSubscriptions();
     }
 }

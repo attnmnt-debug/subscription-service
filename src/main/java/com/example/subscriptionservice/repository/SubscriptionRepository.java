@@ -1,7 +1,7 @@
 package com.example.subscriptionservice.repository;
 
 import com.example.subscriptionservice.entity.Subscription;
-import com.example.subscriptionservice.entity.SubscriptionType;
+import com.example.subscriptionservice.enums.SubscriptionType;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.Instant;

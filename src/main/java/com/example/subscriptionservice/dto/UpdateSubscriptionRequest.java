@@ -1,6 +1,6 @@
 package com.example.subscriptionservice.dto;
 
-import com.example.subscriptionservice.entity.SubscriptionType;
+import com.example.subscriptionservice.enums.SubscriptionType;
 import jakarta.validation.constraints.NotNull;
 
 import java.time.Instant;
